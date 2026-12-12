@@ -1,0 +1,37 @@
+---
+- name: Apply the same web configuration to both lab VMs
+  hosts: web
+  gather_facts: false
+  become: true
+
+  tasks:
+    - name: Ensure Nginx is installed
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+
+    - name: Publish the shared homepage
+      ansible.builtin.copy:
+        src: files/index.html
+        dest: /var/www/html/index.html
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Ensure Nginx is running and enabled at boot
+      ansible.builtin.systemd_service:
+        name: nginx
+        state: started
+        enabled: true
+
+    - name: Verify the intended homepage on this VM
+      ansible.builtin.uri:
+        url: http://127.0.0.1/
+        status_code: 200
+        return_content: true
+        use_proxy: false
+      register: homepage
+      changed_when: false
+      failed_when: >
+        homepage.status | default(0) != 200 or
+        'Two-VM Ansible Lab' not in (homepage.content | default(''))
